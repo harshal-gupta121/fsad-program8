@@ -1,0 +1,64 @@
+--------------------------------------------------------------
+RUN AFTER CLONING
+--------------------------------------------------------------
+1. Make sure MongoDB server is running on your system.
+2. Open a terminal and start MongoDB Shell:
+       mongosh
+3. Paste and run the commands below in order.
+   (If you already ran the old 3-record version, run
+    db.catalog.drop() first.)
+
+--------------------------------------------------------------
+STEP 1: SELECT DATABASE & INSERT SAMPLE DATA (9 RECORDS)
+--------------------------------------------------------------
+use catalog_db
+
+db.catalog.insertMany([
+  { item_id: "A001", name: "Classic Leather Backpack", description: "Durable leather backpack with multiple compartments, perfect for daily commute or light travel.", tags: ["leather", "backpack", "travel", "work"], price: 120.00, in_stock: true },
+  { item_id: "A002", name: "Ergonomic Office Chair", description: "Adjustable office chair with lumbar support and breathable mesh, ideal for long working hours.", tags: ["office", "chair", "ergonomic", "comfort"], price: 280.00, in_stock: false },
+  { item_id: "A003", name: "Durable Cotton T-Shirt", description: "A soft and durable t-shirt made from 100% organic cotton. Eco-friendly and comfortable.", tags: ["cotton", "tshirt", "organic", "eco-friendly"], price: 25.00, in_stock: true },
+  { item_id: "A004", name: "Waterproof Hiking Backpack", description: "Rugged and durable outdoor backpack built for trekking, camping, and heavy rain.", tags: ["hiking", "backpack", "waterproof", "durable"], price: 95.00, in_stock: true },
+  { item_id: "A005", name: "Durable Stainless Steel Bottle", description: "Insulated durable water bottle that keeps drinks cold for 24 hours.", tags: ["bottle", "steel", "durable", "travel"], price: 30.00, in_stock: true },
+  { item_id: "A006", name: "Canvas Travel Backpack", description: "Lightweight canvas backpack with padded laptop sleeve for students and travelers.", tags: ["canvas", "backpack", "laptop", "college"], price: 65.00, in_stock: true },
+  { item_id: "A007", name: "Wireless Mechanical Keyboard", description: "Compact Bluetooth mechanical keyboard with tactile switches and RGB backlight.", tags: ["keyboard", "wireless", "gaming", "desk"], price: 89.00, in_stock: true },
+  { item_id: "A008", name: "Running Sports Shoes", description: "Breathable mesh running shoes with cushioned sole and durable rubber grip.", tags: ["shoes", "running", "sports", "fitness"], price: 75.00, in_stock: true },
+  { item_id: "A009", name: "Minimalist Ceramic Mug", description: "Handcrafted matte ceramic coffee mug, microwave and dishwasher safe.", tags: ["mug", "coffee", "kitchen", "ceramic"], price: 15.00, in_stock: false }
+]);
+
+--------------------------------------------------------------
+STEP 2: CREATE A TEXT INDEX
+--------------------------------------------------------------
+db.catalog.createIndex({
+  name: "text",
+  description: "text",
+  tags: "text"
+});
+
+--------------------------------------------------------------
+STEP 3: RUN THE AGGREGATION PIPELINE ($match + $text + $project)
+--------------------------------------------------------------
+db.catalog.aggregate([
+  {
+    $match: { $text: { $search: "durable backpack" } }
+  },
+  {
+    $project: { _id: 0, name: 1, price: 1, score: { $meta: "textScore" } }
+  }
+]);
+
+
+**************************************
+Additional queries:
+1. To find a product using $match:
+    db.catalog.aggregate([{$match: {name: "Running Sports Shoes", tags: "sports"}}]);
+
+2. To group the products where "in_stock" is true:
+    db.catalog.aggregate([{$match: {in_stock: true, price: {$gte: 50}}}]);
+
+3. find total items in the group of "in_stock":
+    db.catalog.aggregate([{$group: {_id: "$in_stock", total_items: {$sum: 1}, avgPrice: {$avg: "$price"}, maxPrice: {$max: "$price"}}}]);
+**************************************
+--------------------------------------------------------------
+RESET (OPTIONAL — BEFORE RE-RUNNING)
+--------------------------------------------------------------
+db.catalog.drop()
