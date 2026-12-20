@@ -57,6 +57,66 @@ Additional queries:
 
 3. find total items in the group of "in_stock":
     db.catalog.aggregate([{$group: {_id: "$in_stock", total_items: {$sum: 1}, avgPrice: {$avg: "$price"}, maxPrice: {$max: "$price"}}}]);
+
+4. $sort (Order Results)
+Sort all products from most expensive to cheapest.
+
+db.catalog.aggregate([
+  { $sort: { price: -1, name: 1 } }
+]);
+
+
+5. $project (Reshape Output & Create Calculated Fields)
+Hide _id and calculate a 15% discounted price for every item.
+
+db.catalog.aggregate([
+  {
+    $project: {
+      _id: 0,
+      item_id: 1,
+      name: 1,
+      price: 1,
+      discountedPrice: { $multiply: ["$price", 0.85] }
+    }
+  }
+]);
+
+
+6. $limit and $skip (Top-N & Pagination)
+Find the second most expensive product in the catalog.
+
+db.catalog.aggregate([
+  { $sort: { price: -1 } },
+  { $skip: 1 },
+  { $limit: 1 }
+]);
+
+
+7. $unwind (Flatten Arrays)
+Break down the tags array so each tag gets its own document, then count how many items use each tag.
+
+
+db.catalog.aggregate([
+  { $unwind: "$tags" },
+  {
+    $group: {
+      _id: "$tags",
+      count: { $sum: 1 }
+    }
+  }
+]);
+
+
+8. Putting It Together (Multi-Stage Pipeline)
+Answer a practical question: "Which in-stock products have a tag related to travel or cotton, sorted from cheapest to most expensive, showing only their name and price?"
+
+db.catalog.aggregate([
+  { $match: { in_stock: true } },
+  { $unwind: "$tags" },
+  { $match: { tags: { $in: ["travel", "cotton"] } } },
+  { $sort: { price: 1 } },
+  { $project: { _id: 0, name: 1, price: 1, matchedTag: "$tags" } }
+]);
 **************************************
 --------------------------------------------------------------
 RESET (OPTIONAL — BEFORE RE-RUNNING)
